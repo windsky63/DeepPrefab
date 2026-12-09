@@ -1,0 +1,19 @@
+{
+  "plane_check_enabled": true,
+  "include_source_endpoints_in_geometry": true,
+  "plane_tolerance_mm": 0.1,
+  "transport_max_mm": 12000.0,
+  "transport_second_mm": 2500.0,
+  "folded_length_max_m": 15.0,
+  "slope_coordinate_tolerance_mm": 1.0,
+  "source_length_margin_ratio": 0.05,
+  "straight_pair_limit_m": 11.0,
+  "minimum_prefab_welds_for_geometry": 1,
+  "jacket_match_mm": 130.0,
+  "max_rounds": 6,
+  "cut_candidates": 16,
+  "swap_alternatives": 3,
+  "max_swap_repairs": 8,
+  "adjustment_mode": "ordinary_actual_straight_runs",
+  "device_multiport_mode": "interface_path"
+}
