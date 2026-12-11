@@ -34,7 +34,7 @@ def solve_unit(task):
         warnings=len(result['input_quality_warnings']))
 
 
-def run_source(input_path,output,policy_file,jobs=4,line_attribute='ATTRIBUTE136',stock_cs_m=12.,stock_ss_m=6.):
+def run_source(input_path,output,policy_file,jobs=4,line_attribute='ATTRIBUTE136',stock_cs_m=12.,stock_ss_m=6.,external_table=None,external_sheet=0):
     output=Path(output).resolve()
     if output.exists() and any(output.iterdir()):raise ValueError('Output must be a new or empty directory; existing results are preserved')
     output.mkdir(parents=True,exist_ok=True)
@@ -96,7 +96,7 @@ def run_source(input_path,output,policy_file,jobs=4,line_attribute='ATTRIBUTE136
         folder=Path(folder);result=pd.read_excel(folder/'result-运行后.xlsx')
         indices=json.loads((folder/'global_indices.json').read_text(encoding='utf-8'))
         for column in ('焊点类型','规则'):final.loc[indices,column]=result[column].to_numpy()
-        final.loc[indices,'管段编号']=[str(result.iloc[j]['单元号'])+'/'+str(result.iloc[j]['管段编号']) if pd.notna(result.iloc[j]['管段编号']) else None for j in range(len(result))]
+        final.loc[indices,'管段编号']=result['管段编号'].to_numpy()
     with pd.ExcelWriter(output/'result-运行后.xlsx') as writer:
         final.to_excel(writer,sheet_name='焊口表',index=False)
         pd.DataFrame([dict(index=i,单元号=final.iloc[i]['单元号'],管线号=final.iloc[i]['管线号'],焊点编号=final.iloc[i]['焊点编号'],SF=final.iloc[i]['焊点类型'],
@@ -129,10 +129,14 @@ def run_source(input_path,output,policy_file,jobs=4,line_attribute='ATTRIBUTE136
         source_length_dimensions=dict(materials=len(dimensions),
             basis_counts={str(k):int(v) for k,v in dimensions['basis'].value_counts().items()} if len(dimensions) else {},
             status_counts={str(k):int(v) for k,v in dimensions['status'].value_counts().items()} if len(dimensions) else {}),
-        baseline_comparison='New source project; existing four-table baselines are preserved and tested separately',
         human_review='pending',algorithm_accepted=False,source_weld_coverage_complete=sum(w['origin']=='source' for w in data['weld_provenance'])==data['summary']['unique_source_welds'],
         source_labels_are_not_fixed_constraints=True,auto_open_model=False)
     dump(output/'report.json',report)
+    if external_table is not None:
+        from .external_weld_table import enrich_workbook
+        from .policy import Policy
+        enrich_workbook(output/'result-运行后.xlsx', external_table, output/'result-外部补充.xlsx',
+                        external_sheet, Policy.load(policy_file).external_table_coordinate_tolerance_mm)
     for row in data['manifest']:
         base=Path(input_path).resolve();base=base.parent if base.is_file() else base
         if hashlib.sha256((base/row['file']).read_bytes()).hexdigest()!=row['sha256']:raise ValueError('Input source changed during calculation: '+row['file'])

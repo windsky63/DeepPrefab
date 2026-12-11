@@ -89,13 +89,13 @@ class Planner:
             if group in seen or any(i in self.validator.rules.hard for i in group) or all(state[i] for i in group):
                 continue
             seen.add(group)
-            baseline = state
-            base_score = self.validator.objective(baseline, region_id)
-            trial = baseline.copy()
+            original_state = state
+            base_score = self.validator.objective(original_state, region_id)
+            trial = original_state.copy()
             trial[list(group)] = True
             violations = self.validator.check_change(trial, group)
             proposals = self.proposals(trial, violations, pinned=group)[:self.policy.swap_alternatives]
-            best, best_score = (trial, self.validator.objective(trial, region_id)) if not violations else (baseline, base_score)
+            best, best_score = (trial, self.validator.objective(trial, region_id)) if not violations else (original_state, base_score)
             for proposal in proposals:
                 alternative = trial.copy()
                 alternative[list(proposal)] = False
@@ -109,8 +109,8 @@ class Planner:
                 score = self.validator.objective(alternative, region_id)
                 if score < best_score:
                     best, best_score = alternative, score
-            if best is not baseline:
-                changed = np.flatnonzero(best != baseline)
+            if best is not original_state:
+                changed = np.flatnonzero(best != original_state)
                 self.plan_records.append(dict(region=region_id, restored_candidate=idx,
                     before_inches=base_score[0], after_inches=best_score[0],
                     before_fields=base_score[1], after_fields=best_score[1],

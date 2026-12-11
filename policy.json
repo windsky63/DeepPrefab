@@ -6,6 +6,7 @@
   "transport_second_mm": 2500.0,
   "folded_length_max_m": 15.0,
   "slope_coordinate_tolerance_mm": 1.0,
+  "external_table_coordinate_tolerance_mm": 0.02,
   "source_length_margin_ratio": 0.05,
   "straight_pair_limit_m": 11.0,
   "minimum_prefab_welds_for_geometry": 1,
@@ -15,5 +16,6 @@
   "swap_alternatives": 3,
   "max_swap_repairs": 8,
   "adjustment_mode": "ordinary_actual_straight_runs",
+  "local_elbow_adjustment_substitution": true,
   "device_multiport_mode": "interface_path"
 }

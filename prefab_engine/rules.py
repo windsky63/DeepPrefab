@@ -3,6 +3,7 @@
 Builders never mutate S/F. Provisional semantic changes are documented in the rule list.
 """
 from collections import defaultdict
+from dataclasses import replace
 from itertools import combinations
 import re
 
@@ -65,6 +66,8 @@ class CompiledRules:
         self.device_points = set()
         self.device_ports = defaultdict(list)
         self.interface_path_audit = []
+        self.adjustment_substitution_audit = []
+        self.adjustment_substitution_rejections = []
         self._equipment()
         self._jacket_pairs()
         self._fixed_rows()
@@ -73,6 +76,8 @@ class CompiledRules:
         self._parts()
         if self.policy.adjustment_mode == 'ordinary_actual_straight_runs':
             self._ordinary_adjustment_runs()
+            if self.policy.local_elbow_adjustment_substitution:
+                self._local_elbow_adjustment_substitutions()
         self._interface_paths()
         # An outer hard field requirement is also respected by its paired inner weld.
         for group in self.alias.groups():
@@ -539,6 +544,99 @@ class CompiledRules:
             self.add('S-F016', ('ordinary',members), ((target,),),
                 '普通实际同向连续段至少留一道F方便现场修改；已有该段F时不重复加口',
                 watch=members,phase='adjustment',kind='ordinary_run',ends=members)
+
+    def _local_elbow_adjustment_substitutions(self):
+        """Keep original runs and candidates; allow one directly adjacent elbow F.
+
+        Sources prove the exact two elbow ports and the pipe main endpoint on
+        each side. A pipe may also have outlet welds: those are not endpoints
+        and are never used as substitute fields. No range union or traversal.
+        """
+        model = self.model
+        context = model.source_context
+        if context is None:
+            return
+        provenance = context.get('weld_provenance', [])
+        globals_ = context.get('global_indices')
+        local = {g: i for i, g in enumerate(globals_)} if globals_ is not None else None
+        def point_key(p):
+            return tuple(round(float(v), 3) for v in p)
+        def confirmed_role(fact, kind):
+            evidence = fact.get('type_evidence', {})
+            return (fact.get('kind') == kind and evidence.get('geometry_role') == kind
+                    and not evidence.get('source_conflict') and not evidence.get('skey_conflict'))
+        def local_welds(fact):
+            welds = fact.get('welds', [])
+            if local is None:
+                return set(welds)
+            if any(i not in local for i in welds):
+                return set()
+            return {local[i] for i in welds}
+        opposite = defaultdict(set)
+        def reject(key, welds, reason):
+            self.adjustment_substitution_rejections.append(dict(elbow=list(key),welds=list(welds),reason=reason))
+        for key, part in sorted(model.parts.items()):
+            if part.kind != 'elbow' or len(part.welds) != 2:
+                continue
+            a, b = part.welds
+            fact = model.source_parts.get(key, {})
+            if (model.scope[a] != model.scope[b] or self.alias.find(a) == self.alias.find(b)
+                    or not confirmed_role(fact, 'elbow') or local_welds(fact) != {a, b}):
+                reject(key, (a,b), 'elbow_identity_role_scope_or_index_unconfirmed')
+                continue
+            ports = fact.get('ports', [])
+            if len(ports) != 2 or any(p.get('tap') for p in ports):
+                reject(key, (a,b), 'elbow_ports_incomplete_or_branched')
+                continue
+            port_points = [point_key(p['point']) for p in ports]
+            if len(set(port_points)) != 2:
+                reject(key, (a,b), 'elbow_port_positions_not_unique')
+                continue
+            matched_ports = []
+            connection_evidence = []
+            for i in (a, b):
+                pipe = model.other_part(i, key)
+                if pipe is None or pipe.kind != 'pipe' or i >= len(provenance):
+                    break
+                pipe_fact = model.source_parts.get(pipe.key, {})
+                source = provenance[i]
+                if (not confirmed_role(pipe_fact, 'pipe') or i not in local_welds(pipe_fact)
+                        or source.get('source_status') != 'bound'
+                        or {tuple(k) for k in source.get('materials', [])} != {key, pipe.key}):
+                    break
+                connection_points = source.get('connection_points', [])
+                basis = 'source_connection_points'
+                if (not connection_points and source.get('origin') == 'missing_weld_joint'
+                        and source.get('point') is not None):
+                    # This is an existing normalized weld, not a new inferred cut.
+                    # Its point must exactly match both source material endpoints.
+                    connection_points = [source['point']]
+                    basis = 'existing_normalized_joint_exact_shared_port'
+                connections = {point_key(p) for p in connection_points}
+                matches = set(port_points) & connections
+                pipe_ends = {point_key(p['point']) for p in pipe_fact.get('ports', [])
+                             if p.get('role') == 'END-POINT' and not p.get('tap')}
+                if len(matches) != 1 or not (pipe_ends & connections):
+                    break
+                matched_ports.append(next(iter(matches)))
+                connection_evidence.append(basis)
+            if len(matched_ports) != 2 or len(set(matched_ports)) != 2:
+                reject(key, (a,b), 'main_pipe_port_binding_unconfirmed_or_not_pipe_elbow_pipe')
+                continue
+            opposite[a].add(b); opposite[b].add(a)
+            self.adjustment_substitution_audit.append(dict(elbow=list(key), welds=[a, b],
+                source_port_points=matched_ports, source_file=fact.get('source_file'),
+                connection_evidence=connection_evidence,
+                scope=list(model.scope[a]), basis='bound_main_pipe_ports_of_same_elbow'))
+        for n, requirement in enumerate(self.requirements):
+            if requirement.rule != 'S-F016' or requirement.kind != 'ordinary_run':
+                continue
+            external = tuple(sorted({j for i in requirement.ends if i not in self.adjustment_exempt
+                                     for j in opposite[i]} - set(requirement.ends)))
+            if external:
+                self.requirements[n] = replace(requirement, external=external,
+                    watch=tuple(sorted(set(requirement.watch) | set(external))),
+                    reason=requirement.reason + '；可由同一已确认弯头另一端的实际F局部替代，不跨第二只弯头传递')
 
     def _interface_paths(self):
         model = self.model

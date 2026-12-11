@@ -46,11 +46,11 @@ def read_inputs(input_file, equipment_file=None):
 
 
 def numbered_frame(solver, ledger=None):
+    from .output_labels import label_frame
     frame = solver.model.frame.copy()
     frame['焊点类型'] = np.where(solver.state, 'S', 'F')
     frame['管段编号'] = None
-    for n, core in enumerate(solver.model.components(solver.state, range(solver.model.n)), 1):
-        frame.loc[list(core), '管段编号'] = f'R{n:05d}'
+    frame = label_frame(frame)
     frame['规则'] = 'S-F000'
     if ledger is not None:
         first = {}
@@ -105,6 +105,14 @@ def run_frame(frame,equipment,output,policy_file=None,source_context=None):
             dimension_frame.to_excel(writer,sheet_name='S-F014尺寸及裕量',index=False)
         dimension_frame.to_csv(output/'source_dimensions.csv',index=False,encoding='utf-8-sig')
     pd.DataFrame(ledger).to_csv(output / 'reason_ledger.csv', index=False, encoding='utf-8-sig')
+    (output/'adjustment_substitutions.json').write_text(json.dumps(dict(
+        pairs=rules.adjustment_substitution_audit,
+        rejected=rules.adjustment_substitution_rejections,
+        requirements=[dict(key=r.key, original_welds=r.ends, allowed_substitutes=r.external,
+            original_fields=[i for i in r.ends if not solver.state[i]],
+            substitute_fields=[i for i in r.external if not solver.state[i]])
+            for r in rules.requirements if r.rule=='S-F016' and r.kind=='ordinary_run']),
+        ensure_ascii=False,indent=2),encoding='utf-8')
     (output/'equipment_interface_paths.json').write_text(json.dumps(rules.interface_path_audit,
         ensure_ascii=False,indent=2),encoding='utf-8')
     pd.DataFrame(solver.planner.plan_records, columns=PLAN_COLUMNS).to_csv(output / 'cut_replacements.csv', index=False, encoding='utf-8-sig')

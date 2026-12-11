@@ -74,7 +74,7 @@ class Validator:
         return violations
 
     def check_change(self, state, changed):
-        """Baseline must already be feasible; inspect every dependency touched by the move."""
+        """The starting state must already be feasible; inspect every dependency touched by the move."""
         changed = self.expand(changed)
         for i in changed:
             if i in self.rules.hard and state[i]:

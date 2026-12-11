@@ -90,14 +90,19 @@ class UnifiedPolicyChecks(unittest.TestCase):
                 with self.assertRaises(ValueError):Policy.load(path)
 
     def test_entry_uses_the_selected_project_policy(self):
+        from test_source_input import HEADER, part
         with tempfile.TemporaryDirectory() as directory:
-            folder=Path(directory);source=folder/'input.xlsx';config=folder/'project.json'
-            chain(1).to_excel(source,index=False)
+            folder=Path(directory);source=folder/'input.pcf';config=folder/'project.json'
+            source.write_text(HEADER+part('PIPE',1000,2000,'P')+part('FLANGE',2000,2100,'F')+
+                              part('WELD',2000,2000,'W'),encoding='utf-8')
             config.write_text(json.dumps({'plane_check_enabled':False,'plane_tolerance_mm':5.}),encoding='utf-8')
             entry=Path(__file__).resolve().parents[1]/'预制率提高算法-重构版.py'
             if not entry.exists():entry=entry.with_name('algorithm.py')
             api=runpy.run_path(str(entry),run_name='project_policy_test')
-            result=api['run_legacy_table'](source,None,folder/'result',config)
+            self.assertNotIn('run_legacy_table',api)
+            api['run'](source,folder/'result',config,jobs=1)
+            validation=next((folder/'result/units').glob('*/validation.json'))
+            result=json.loads(validation.read_text(encoding='utf-8'))
             self.assertFalse(result['policy']['plane_check_enabled'])
             self.assertEqual(result['policy']['plane_tolerance_mm'],5.)
 

@@ -1,0 +1,6 @@
+{
+  "model_path": "reviewed-base.nwd",
+  "sha256": "REPLACE_WITH_SHA256_OF_YOUR_REVIEWED_MODEL",
+  "approved_hidden_roots": 209,
+  "audit_directory": "review-audit"
+}

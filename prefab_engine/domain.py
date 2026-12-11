@@ -27,6 +27,8 @@ class Requirement:
         choices = self.choices
         if self.kind in ('selected_cut','ordinary_run') and any(not state[i] for i in self.ends):
             return None
+        if self.kind == 'ordinary_run' and any(not state[i] for i in self.external):
+            return None  # Direct opposite welds only; never recurse through other requirements.
         if self.kind == 'fixed_path' and not any(state[i] for i in self.watch if i not in self.ends):
             return None
         if self.kind == 'outlet':

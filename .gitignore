@@ -1,14 +1,19 @@
-# Only reviewed core paths may be tracked.
+# Publish only source, documentation, policy and synthetic tests.
 /*
 !/.gitignore
 !/README.md
 !/requirements.txt
 !/policy.json
 !/预制率提高算法-重构版.py
+!/补充外部焊口表.py
 !/prefab_engine/
 !/source_parsers/
 !/tests/
 !/docs/
+!/coloring/
+!/model/
+/model/*
+!/model/model_source.example.json
 __pycache__/
 *.py[cod]
 .env
@@ -28,3 +33,5 @@ __pycache__/
 *.tsv
 *.log
 *.gz
+bin/
+obj/

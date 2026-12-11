@@ -5,16 +5,10 @@ import sys
 new_column_names = ['管线号', '页码', '焊点编号', '管段编号', '公称直径', '焊点外径', '英制', '吋径', '壁厚系列1', '壁厚系列2', '材质1', '材质2', '焊点类型', '焊接类型', '管路等级', '热处理', '管道级别', '焊接材料1', '描述1', '数量1', '单位1', '材料唯一码1', '元件1坐标', '焊接材料2', '描述2', '数量2', '单位2', '材料唯一码2', '元件2坐标', '焊点位置', '焊点坐标(焊缝两侧管子坐标)', '焊口位置信息标识符', '单元号']
 
 
-def run_legacy_table(input_file, equipment_file, output, policy_file=None):
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from prefab_engine.io import run as execute
-    return execute(input_file, equipment_file, output, policy_file or Path(__file__).with_name('policy.json'))
-
-
-def run(input_file, output, policy_file=None, jobs=4, line_attribute='ATTRIBUTE136', stock_cs_m=12., stock_ss_m=6.):
+def run(input_file, output, policy_file=None, jobs=4, line_attribute='ATTRIBUTE136', stock_cs_m=12., stock_ss_m=6., external_table=None, external_sheet=0):
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     from prefab_engine.source_run import run_source
-    return run_source(input_file,output,policy_file or Path(__file__).with_name('policy.json'),jobs,line_attribute,stock_cs_m,stock_ss_m)
+    return run_source(input_file,output,policy_file or Path(__file__).with_name('policy.json'),jobs,line_attribute,stock_cs_m,stock_ss_m,external_table,external_sheet)
 
 
 if __name__ == '__main__':
@@ -27,5 +21,7 @@ if __name__ == '__main__':
     parser.add_argument('--line-attribute',default='ATTRIBUTE136',help='PCF物理管线号字段；缺失时用PIPELINE-REFERENCE')
     parser.add_argument('--stock-cs-m',type=float,default=12.,help='普通碳钢长管分料长度；派生焊口单独记录')
     parser.add_argument('--stock-ss-m',type=float,default=6.,help='明确不锈钢长管分料长度')
+    parser.add_argument('--external-table',type=Path,help='可选外部焊口表，仅在计算后补充业务结果')
+    parser.add_argument('--external-sheet',default=0,help='外部表工作表名；默认首表')
     args = parser.parse_args()
-    run(args.input,args.output,args.policy,args.jobs,args.line_attribute,args.stock_cs_m,args.stock_ss_m)
+    run(args.input,args.output,args.policy,args.jobs,args.line_attribute,args.stock_cs_m,args.stock_ss_m,args.external_table,args.external_sheet)
